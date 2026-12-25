@@ -25,7 +25,7 @@ unexpected raw material.
 
 ## Language
 
-The UI, console output and report support English and Turkish. English is the default. For Turkish use `--lang tr` (e.g. `python -m riffgen chords.mid --lang tr`, `python start_gui.py --lang tr`) or set `RIFFGEN_LANG=tr`. In the web UI the **TR/EN** button (bottom right) switches the language; the choice is remembered in the browser.
+The UI, console output and report support English and Turkish. English is the default. For Turkish use `--lang tr` (e.g. `python -m riffgen chords.mid --lang tr`, `python start_gui.py --lang tr`) or set `RIFFGEN_LANG=tr`. The **TR/EN** button in the web UI header switches the language and remembers the choice in the browser.
 
 ## Quick start
 
@@ -40,7 +40,7 @@ python -m riffgen demo_chords.mid   # or generate 16 candidates from the CLI
 python -m riffgen -c "Am F C G" --bpm 90   # or type the chords instead of using a MIDI file
 ```
 
-RiffGen installs the shared chord parser and pitch helpers from a tagged Musiccore version on GitHub. Git must be available during installation.
+RiffGen installs its pinned Musiccore revision from GitHub. Git must be available during installation.
 
 Tested on Python 3.12; 3.9+ is the intended target.
 
@@ -88,13 +88,12 @@ ambiguous between A minor and C major, so pass `--key` (or fill the **Key** fiel
 1. Pick a chord MIDI file on the **MIDI file** tab, or type the chords on the **Manual chords** tab (with BPM and bars per chord), adjust the settings, press **Generate**.
 2. Select a candidate in the list: it is drawn in a piano roll, colored by role (green anchor, yellow color, red
    tension), and plays automatically.
-3. **↑/↓** selects a candidate, **Space** plays/stops.
-4. Download one candidate or all of them (as separate tracks) as .mid.
+3. **↑/↓** selects a candidate, and **Space** or **Play** starts or stops playback. Hover over **ⓘ** or focus it for a setting explanation.
+4. Download one candidate as MIDI or all candidates as separate tracks in one MIDI file. Mark variations with **☆** and click **Starred MIDI** to get separate MIDI files in one ZIP.
 
 You can also start it by double-clicking `start_gui.py` (the working directory does not matter). The console window is the server: closing it stops the UI. If a busy port is hit, the next one is tried automatically.
 
-The server only listens on 127.0.0.1. The audio preview is a basic browser synth, meant for hearing the notes, not
-for choosing a sound. Flags: `--port`, `--no-browser`.
+The server listens on 127.0.0.1. The preview uses FreePats Clean #1 electric guitar, with optional piano accompaniment under **Play chords**. Startup flags include `--port` and `--no-browser`. In the [Musiccore workspace](https://github.com/latifyorum/musiccore#musiccore-workspace), select a variation in each app and check **Play together** next to **Play** to hear the three parts start together.
 
 ## Command line
 

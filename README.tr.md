@@ -24,7 +24,7 @@ yerlerini ve son kararı sen verirsin. Amaç "doğru riff" yazmak değil, çeşi
 
 ## Dil
 
-Arayüz, konsol çıktısı ve rapor İngilizce ve Türkçe destekler. Varsayılan İngilizcedir. Türkçe için `--lang tr` (örn. `python -m riffgen akorlar.mid --lang tr`, `python start_gui.py --lang tr`) ya da `RIFFGEN_LANG=tr` ortam değişkenini kullan. Web arayüzünde sağ alttaki **TR/EN** düğmesi dili değiştirir; tercih tarayıcıda hatırlanır.
+Arayüz, konsol çıktısı ve rapor İngilizce ve Türkçe destekler. Varsayılan İngilizcedir. Türkçe için `--lang tr` (örn. `python -m riffgen akorlar.mid --lang tr`, `python start_gui.py --lang tr`) ya da `RIFFGEN_LANG=tr` ortam değişkenini kullan. Web arayüzünde üst çubuktaki **TR/EN** düğmesi dili değiştirir ve tercihi tarayıcıda saklar.
 
 ## Hızlı başlangıç
 
@@ -39,7 +39,7 @@ python -m riffgen demo_chords.mid   # veya komut satırından 16 aday üretir
 python -m riffgen -c "Am F C G" --bpm 90   # veya MIDI yerine akorları elle yaz
 ```
 
-Kurulum, ortak akor ayrıştırıcısını ve perde yardımcılarını GitHub'daki sabit bir Musiccore sürümünden alır. Kurulum sırasında Git erişilebilir olmalı.
+Kurulum, belirli bir commit'e sabitlenmiş Musiccore paketini GitHub'dan alır. Kurulum sırasında Git erişilebilir olmalı.
 
 Python 3.12'de test edildi; 3.9+ ile uyumlu olması hedeflenmiştir.
 
@@ -86,13 +86,12 @@ Tonalite akorlardan tahmin edilir (ilk akora ağırlık verilir). `Am7 F C G` gi
 
 1. **MIDI dosyası** sekmesinde bir akor MIDI'si seç ya da **Manuel akor gir** sekmesinde akorları yaz (BPM ve akor başına ölçü ile), ayarları yap, **Üret** (İngilizce arayüzde **Generate**) düğmesine bas.
 2. Adayı listeden seç: piano roll'da rol renkleriyle görünür (yeşil anchor, sarı color, kırmızı tension) ve otomatik çalar.
-3. **↑/↓** aday seçer, **Boşluk** oynatır/durdurur.
-4. **Bu adayı indir** tek aday, **Hepsini indir** tüm adaylar (ayrı track'ler) olarak .mid verir.
+3. **↑/↓** aday seçer. **Space** veya **Dinle** oynatmayı başlatır ya da durdurur. Ayar açıklaması için **ⓘ** simgesinin üzerine gel veya klavyeyle odaklan.
+4. Tek bir adayı MIDI olarak veya tüm adayları tek MIDI dosyasında ayrı izler olarak indirebilirsin. **☆** ile işaretlediğin adayları **Yıldızlı MIDI’ler** düğmesiyle ayrı MIDI dosyaları içeren tek ZIP olarak indir.
 
 `start_gui.py` dosyasına çift tıklayarak da başlatabilirsin (hangi klasörde olduğu fark etmez). Siyah pencere sunucudur: kapatırsan arayüz durur. Çift tıklayınca bir editör açılıyorsa dosyaya sağ tıkla, *Birlikte aç* ile Python'u seç. Port doluysa otomatik sonraki port denenir.
 
-Sunucu yalnızca bu bilgisayardan erişilebilir (127.0.0.1). Ses önizlemesi basit bir tarayıcı sentezidir; amaç notaları
-duymak, tını seçmek değil. `--port` ve `--no-browser` bayrakları vardır.
+Sunucu yalnızca bu bilgisayardan erişilebilir (127.0.0.1). Önizlemede FreePats Clean #1 elektrogitar çalar. **Akorları da çal** piyano eşliği ekler. Başlatma seçenekleri arasında `--port` ve `--no-browser` bulunur. [Musiccore çalışma alanında](https://github.com/latifyorum/musiccore#musiccore-workspace) her modülde bir varyasyon seçip **Birlikte dinle** kutusunu işaretleyerek üç partiyi aynı anda başlatabilirsin.
 
 ## Komut satırı
 
