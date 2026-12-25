@@ -83,7 +83,7 @@ ambiguous between A minor and C major, so pass `--key` (or fill the **Key** fiel
 
 `python -m riffgen.gui` serves a local page at `http://127.0.0.1:8766`.
 
-![RiffGen web UI](docs/screenshots/riffgen-en.png)
+![RiffGen web UI](docs/screenshots/riffgen.png)
 
 1. Pick a chord MIDI file on the **MIDI file** tab, or type the chords on the **Manual chords** tab (with BPM and bars per chord), adjust the settings, press **Generate**.
 2. Select a candidate in the list: it is drawn in a piano roll, colored by role (green anchor, yellow color, red
