@@ -4,6 +4,7 @@
 <title>RiffGen</title>
 <link rel="stylesheet" href="/studio.css">
 <script src="/studio.js"></script>
+<script src="/piano.js"></script>
 <style>
 .tabs {display:flex;gap:6px}
 .tab {flex:1;font-size:13px;padding:6px}
@@ -178,17 +179,30 @@ function draw(ph){
   if(ph!=null){g.fillStyle=fg;g.fillRect(x(ph),0,2,H)}
 }
 
-function stop(){Studio.playing();clearTimeout(tm);cancelAnimationFrame(raf);if(M){M.disconnect();M=null}ph0=null;draw()}
+let pianoRequest = 0;
+function stop(){pianoRequest++;Studio.playing();clearTimeout(tm);cancelAnimationFrame(raf);if(M){M.disconnect();M=null}ph0=null;draw()}
 
-function play(){
-  if(!D)return;stop();AC=AC||new AudioContext();AC.resume();
+async function play(){
+  if(!D)return;stop();AC=AC||new AudioContext();
+  const request = pianoRequest;
+  const pad = $('pad').checked;
+  const pitches = D.candidates[sel].n.map(n => n.p);
+  const chordPitches = pad ? D.chords.flatMap(ch => ch.tones.map(pc => 48 + pc)) : [];
+  let tone, chords;
+  try {
+    [tone, chords] = await Promise.all([
+      Samples.prepare(AC, 'guitar', pitches),
+      pad && Samples.prepare(AC, 'piano', chordPitches)
+    ]);
+  }
+  catch (_) { if (request === pianoRequest) msg(Samples.error(L === 'tr')); return; }
+  if (request !== pianoRequest) return;
+  msg('');
   const c=D.candidates[sel],sec=t=>t/D.tpb*60/D.bpm,t0=AC.currentTime+.06,total=sec(D.total);
-  M=AC.createGain();const lp=AC.createBiquadFilter();lp.frequency.value=2400;M.connect(lp).connect(AC.destination);
-  const tone=(p,t,len,type,v)=>{const o=AC.createOscillator(),a=AC.createGain();o.type=type;o.frequency.value=440*2**((p-69)/12);
-    a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.01);a.gain.exponentialRampToValueAtTime(.0005,t+len);o.connect(a).connect(M);o.start(t);o.stop(t+len+.05)};
-  if($('pad').checked)D.chords.forEach(ch=>ch.tones.forEach(pc=>tone(48+pc,t0+sec(ch.s),sec(ch.e-ch.s),'triangle',.05)));
+  M=AC.createGain();M.connect(AC.destination);
+  if(pad)D.chords.forEach(ch=>ch.tones.forEach(pc=>chords(M,48+pc,t0+sec(ch.s),sec(ch.e-ch.s),.07)));
   const V={anchor:.12,color:.1,tension:.08};
-  c.n.forEach(n=>tone(n.p,t0+sec(n.t),Math.max(.12,sec(n.l)*1.4),'sawtooth',V[n.r]));
+  c.n.forEach(n=>tone(M,n.p,t0+sec(n.t),sec(n.l),V[n.r]));
   Studio.playing(total);
   ph0=t0;const tick=()=>{const e=AC.currentTime-t0;draw(e>=0&&e<=total?e/total*D.total:null);raf=requestAnimationFrame(tick)};tick();
   tm=setTimeout(()=>$('loop').checked?play():stop(),(total+.1)*1000);
