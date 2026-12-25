@@ -212,6 +212,15 @@ addEventListener('resize',()=>draw());
 new ResizeObserver(()=>draw()).observe($('cv'));
 Studio.init({
   language:L, pad:true,
+  stars:{
+    name:"riffgen", items:()=>D?.candidates ?? [], rows:"#list .row",
+    midi:async candidate=>{
+      const response=await fetch('/midi/'+D.result_id+'/'+candidate.i+'.mid');
+      if(!response.ok)throw new Error(response.statusText);
+      return ['riff_'+candidate.i+'.mid',await response.blob()];
+    },
+    error:msg
+  },
   step:delta=>{stop();select(sel+delta)},
   play:()=>ph0?stop():play(),
   change:language=>{L=language;apply();syncForm()}

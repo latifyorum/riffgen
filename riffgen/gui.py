@@ -12,7 +12,7 @@ import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from musiccore.studio import serve_asset
+from musiccore.studio import serve_asset, serve_midi_archive
 from urllib.parse import parse_qs, urlparse
 from uuid import uuid4
 
@@ -176,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
+        if serve_midi_archive(self):
+            return
         u = urlparse(self.path)
         if u.path == "/api/generate":
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
