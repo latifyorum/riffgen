@@ -21,7 +21,7 @@ unexpected raw material.
 - Same seed, same result
 - Local browser UI: piano roll, audio preview, .mid download
 - Command-line interface
-- One dependency: [mido](https://github.com/mido/mido)
+- Dependencies: [mido](https://github.com/mido/mido) and [musiccore](https://github.com/latifyorum/musiccore)
 
 ## Language
 
@@ -39,6 +39,8 @@ python -m riffgen.gui               # opens the UI in your browser (or double-cl
 python -m riffgen demo_chords.mid   # or generate 16 candidates from the CLI
 python -m riffgen -c "Am F C G" --bpm 90   # or type the chords instead of using a MIDI file
 ```
+
+RiffGen installs the shared chord parser and pitch helpers from a tagged Musiccore version on GitHub. Git must be available during installation.
 
 Tested on Python 3.12; 3.9+ is the intended target.
 
@@ -62,13 +64,15 @@ python -m riffgen -c "Cm9 Fm7 | Bbmaj7 G7" --bars 2 --key Cm
 ```
 
 Chords are separated by spaces, commas or `|`. Each chord lasts `--bars` bars (default 1) in 4/4 at `--bpm` (default 120, allowed 20-300).
+A chord can set its own length with `:N` bars: `Dm:2`, `G:0.5`, `C:1.5` (N is a positive multiple of 0.25; use a dot, not a comma). `:N` overrides `--bars` for that chord.
 
 | Part | Accepted |
 |---|---|
 | Root | `A`-`G` (case-insensitive) with an optional `#` or `b` (`F#`, `Bb`; `♯`/`♭` also work) |
-| Quality | none = major, `m`, `dim`, `aug`, `sus2`, `sus4`, `5`, `6`, `m6`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `9`, `m9`, `maj9`, `add9`, `madd9`, `mmaj7` |
-| Aliases | `maj`/`M` (major), `min`/`-` (minor), `M7`/`Δ` (maj7), `+` (aug), `°` (dim), `ø` (m7b5), `sus` (sus4) |
-| Slash bass | `C/G`, `Am7/E`: the bass note is added to the chord tones if the chord does not already contain it (the root stays the chord's root) |
+| Quality | none = major, `m`, `dim`, `aug`, `sus2`, `sus4`, `5`, `6`, `m6`, `69`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `mmaj7`, `7sus4`, `7b5`, `7#5`, `9`, `m9`, `maj9`, `add9`, `madd9`, `7b9`, `7#9`, `maj7#11`, `11`, `m11`, `13` |
+| Aliases | `maj`/`M` (major), `min`/`-` (minor), `M7`/`Δ` (maj7), `M9` (maj9), `min9`/`-9` (m9), `min7b5`/`m7-5`/`ø` (m7b5), `mM7`/`mMaj7` (mmaj7), `+` (aug), `°` (dim), `sus` (sus4), `7sus` (7sus4), `aug7`/`+7` (7#5) |
+| Spelling | parentheses are ignored (`C(add9)`, `Cm7(b5)`, `Cm(maj7)`); `♯`/`♭` work anywhere; `6/9` means `69`; long names are case-insensitive (`Maj7`, `MIN9`, `Dim`, `SUS4`, `Add9`), but a lone `M` (major) and `m` (minor) are case-sensitive |
+| Slash bass | `C/G`, `Am7/E`: the bass note is kept separately from the chord (`C/E` is not `C`); it is added to the chord tones if the chord does not already contain it (the root stays the chord's root) |
 
 An unknown chord type is an error; it never falls back to a major triad.
 
@@ -77,7 +81,7 @@ ambiguous between A minor and C major, so pass `--key` (or fill the **Key** fiel
 
 ## Web UI
 
-`python -m riffgen.gui` serves a local page at `http://127.0.0.1:8765`.
+`python -m riffgen.gui` serves a local page at `http://127.0.0.1:8766`.
 
 1. Pick a chord MIDI file on the **MIDI file** tab, or type the chords on the **Manual chords** tab (with BPM and bars per chord), adjust the settings, press **Generate**.
 2. Select a candidate in the list: it is drawn in a piano roll, colored by role (green anchor, yellow color, red
@@ -157,7 +161,7 @@ adapted to its own tones (motif repetition).
 - The key is estimated (weighted toward the first chord). Override with `--key` if it is wrong.
 - No guitar layer (string/fret mapping, playability); only a pitch-range limit.
 - The score is heuristic.
-- Manual chords assume 4/4 and give every chord the same length (`--bars`); several chords per bar are not supported yet.
+- Manual chords assume 4/4. A chord is at least a quarter of a bar (`:0.25`) long and its length is a multiple of that.
 - A slash chord's bass note is added to the chord tones but is not shown in the chord label.
 
 ## Project layout
@@ -175,6 +179,8 @@ riffgen/
 └── cli.py         command line
 tests/             python -m pytest
 ```
+
+The chord grammar (qualities, aliases, slash bass, `:N` lengths) and `Key`, `pc_name`, the scales live in the shared `musiccore` package.
 
 ## Tests
 

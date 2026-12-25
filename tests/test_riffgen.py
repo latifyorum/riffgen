@@ -178,10 +178,10 @@ def test_gui_pipeline_and_downloads():
     assert len(payload["candidates"]) == 6 and payload["total"] == 16 * TPB
     first = payload["candidates"][0]
     assert {"p", "t", "l", "r"} <= set(first["n"][0])
-    name, data = gui.midi_for(str(first["i"]))
+    name, data = gui.midi_for(payload["result_id"], str(first["i"]))
     assert name.endswith(".mid") and len(mido.MidiFile(file=io.BytesIO(data)).tracks) == 2
-    assert len(mido.MidiFile(file=io.BytesIO(gui.midi_for("all")[1])).tracks) == 7
-    assert gui.midi_for("999") is None
+    assert len(mido.MidiFile(file=io.BytesIO(gui.midi_for(payload["result_id"], "all")[1])).tracks) == 7
+    assert gui.midi_for(payload["result_id"], "999") is None
 
 
 def test_i18n_languages_are_in_sync():
@@ -266,7 +266,7 @@ def test_gui_generate_from_chords():
     assert payload["seed"] == 42
     assert [c["n"] for c in payload["chords"]] == ["Am", "F", "Dm", "E"]
     assert len(payload["candidates"]) == 8
-    name, data = gui.midi_for(str(payload["candidates"][0]["i"]))
+    name, data = gui.midi_for(payload["result_id"], str(payload["candidates"][0]["i"]))
     assert name.endswith(".mid") and len(data) > 0
 
 
@@ -314,7 +314,7 @@ def test_manual_slash_chords_stay_one_chord():
     from riffgen.analysis import parse_chords_text
 
     chords = parse_chords_text("C/G Am7/E C/D")
-    assert [c.label() for c in chords] == ["C", "Am7", "C"]
+    assert [c.label() for c in chords] == ["C/G", "Am7/E", "C/D"]
     assert chords[0].tones == (0, 4, 7)  # G is already a chord tone
     assert chords[1].tones == (9, 0, 4, 7)  # E is already a chord tone
     assert chords[2].tones == (0, 4, 7, 2)  # D is added as the bass note
@@ -352,7 +352,7 @@ def test_manual_gui_rejects_bad_params():
         with pytest.raises(ValueError):
             gui.generate_from_chords({"chords_text": "Am F", **q})
     ok = gui.generate_from_chords({"chords_text": "C/G Am", "bpm": "100", "seed": "1", "count": "2"})
-    assert [c["n"] for c in ok["chords"]] == ["C", "Am"]  # slash chord is one chord
+    assert [c["n"] for c in ok["chords"]] == ["C/G", "Am"]  # slash chord is one chord
 
 
 def test_first_chord_nudges_key_for_extended_minor_chords():

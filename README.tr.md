@@ -20,7 +20,7 @@ yerlerini ve son kararı sen verirsin. Amaç "doğru riff" yazmak değil, çeşi
 - Aynı seed aynı sonucu verir
 - Tarayıcıda çalışan yerel arayüz: piano roll, ses önizleme, .mid indirme
 - Komut satırı arayüzü
-- Tek bağımlılık: [mido](https://github.com/mido/mido)
+- Bağımlılıklar: [mido](https://github.com/mido/mido) ve [musiccore](https://github.com/latifyorum/musiccore)
 
 ## Dil
 
@@ -38,6 +38,8 @@ python -m riffgen.gui            # tarayıcıda arayüzü açar (veya start_gui.
 python -m riffgen demo_chords.mid   # veya komut satırından 16 aday üretir
 python -m riffgen -c "Am F C G" --bpm 90   # veya MIDI yerine akorları elle yaz
 ```
+
+Kurulum, ortak akor ayrıştırıcısını ve perde yardımcılarını GitHub'daki sabit bir Musiccore sürümünden alır. Kurulum sırasında Git erişilebilir olmalı.
 
 Python 3.12'de test edildi; 3.9+ ile uyumlu olması hedeflenmiştir.
 
@@ -61,13 +63,15 @@ python -m riffgen -c "Cm9 Fm7 | Bbmaj7 G7" --bars 2 --key Cm
 ```
 
 Akorlar boşluk, virgül ya da `|` ile ayrılır. Her akor 4/4 ölçüde `--bars` ölçü sürer (varsayılan 1), tempo `--bpm` (varsayılan 120, izin verilen 20-300).
+Bir akor kendi süresini `:N` ölçü olarak belirleyebilir: `Dm:2`, `G:0.5`, `C:1.5` (N pozitif ve 0.25'in katı olmalı; ondalık için virgül değil nokta kullan). `:N` o akor için `--bars` değerini ezer.
 
 | Bölüm | Kabul edilenler |
 |---|---|
 | Kök | `A`-`G` (büyük/küçük harf), isteğe bağlı `#` veya `b` (`F#`, `Bb`; `♯`/`♭` de olur) |
-| Tür | boş = majör, `m`, `dim`, `aug`, `sus2`, `sus4`, `5`, `6`, `m6`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `9`, `m9`, `maj9`, `add9`, `madd9`, `mmaj7` |
-| Takma adlar | `maj`/`M` (majör), `min`/`-` (minör), `M7`/`Δ` (maj7), `+` (aug), `°` (dim), `ø` (m7b5), `sus` (sus4) |
-| Slash bas | `C/G`, `Am7/E`: bas nota akorda yoksa akor seslerine eklenir (kök akorun kökü olarak kalır) |
+| Tür | boş = majör, `m`, `dim`, `aug`, `sus2`, `sus4`, `5`, `6`, `m6`, `69`, `7`, `maj7`, `m7`, `m7b5`, `dim7`, `mmaj7`, `7sus4`, `7b5`, `7#5`, `9`, `m9`, `maj9`, `add9`, `madd9`, `7b9`, `7#9`, `maj7#11`, `11`, `m11`, `13` |
+| Takma adlar | `maj`/`M` (majör), `min`/`-` (minör), `M7`/`Δ` (maj7), `M9` (maj9), `min9`/`-9` (m9), `min7b5`/`m7-5`/`ø` (m7b5), `mM7`/`mMaj7` (mmaj7), `+` (aug), `°` (dim), `sus` (sus4), `7sus` (7sus4), `aug7`/`+7` (7#5) |
+| Yazım | parantezler yok sayılır (`C(add9)`, `Cm7(b5)`, `Cm(maj7)`); `♯`/`♭` her yerde olur; `6/9` = `69`; uzun adlarda büyük/küçük harf fark etmez (`Maj7`, `MIN9`, `Dim`, `SUS4`, `Add9`), ama tek harfli `M` (majör) ile `m` (minör) harf duyarlıdır |
+| Slash bas | `C/G`, `Am7/E`: bas nota akordan ayrı saklanır (`C/E` ile `C` aynı değildir); akorda yoksa akor seslerine eklenir (kök akorun kökü olarak kalır) |
 
 Bilinmeyen akor türü hata verir; asla sessizce majör üçlüye dönüşmez.
 
@@ -76,7 +80,7 @@ Tonalite akorlardan tahmin edilir (ilk akora ağırlık verilir). `Am7 F C G` gi
 
 ## Arayüz
 
-`python -m riffgen.gui` komutu `http://127.0.0.1:8765` adresinde yerel bir sayfa açar.
+`python -m riffgen.gui` komutu `http://127.0.0.1:8766` adresinde yerel bir sayfa açar.
 
 1. **MIDI dosyası** sekmesinde bir akor MIDI'si seç ya da **Manuel akor gir** sekmesinde akorları yaz (BPM ve akor başına ölçü ile), ayarları yap, **Üret** (İngilizce arayüzde **Generate**) düğmesine bas.
 2. Adayı listeden seç: piano roll'da rol renkleriyle görünür (yeşil anchor, sarı color, kırmızı tension) ve otomatik çalar.
@@ -161,7 +165,7 @@ uyarlayarak tekrar edebilir (motif tekrarı).
 - Tonalite tahmin edilir (ilk akor ağırlıklı). Yanlışsa `--key` ile düzelt.
 - Gitar katmanı (perde/tel haritası, oynanabilirlik) yok; yalnızca perde aralığı sınırı var.
 - Uyum skoru sezgiseldir.
-- Manuel akorlar 4/4 varsayar ve her akora aynı süreyi verir (`--bars`); bir ölçüde birden fazla akor henüz desteklenmiyor.
+- Manuel akorlar 4/4 varsayar. Bir akor en az çeyrek ölçü (`:0.25`) sürer ve süresi bunun katıdır.
 - Slash akorun bas notası akor seslerine eklenir ama akor etiketinde görünmez.
 
 ## Proje yapısı
@@ -179,6 +183,8 @@ riffgen/
 └── cli.py         komut satırı
 tests/             python -m pytest
 ```
+
+Akor yazımı kuralları (türler, takma adlar, slash bas, `:N` süreleri) ile `Key`, `pc_name` ve gamlar ortak `musiccore` paketinde durur.
 
 ## Test
 

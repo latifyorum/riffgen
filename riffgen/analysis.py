@@ -4,6 +4,9 @@ from __future__ import annotations
 import math
 import re
 
+from musiccore.chords import ChordParseError, parse_chords
+from musiccore.pitch import NOTE_LETTERS
+
 from .i18n import t
 from .models import Chord, Key, Song
 
@@ -27,7 +30,7 @@ QUALITIES = [
 _KS_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
 _KS_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
 
-_NOTE_LETTER = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+_NOTE_LETTER = NOTE_LETTERS
 _KEY_RE = re.compile(r"^\s*([A-Ga-g])\s*([#b♯♭]?)\s*(m|min|minor|M|maj|major)?\s*$")
 
 
@@ -161,8 +164,8 @@ def _pearson(x, y) -> float:
     return num / den if den else 0.0
 
 
-_MINOR_LIKE = {"m", "m7", "dim", "m7b5", "dim7", "m6", "m9", "madd9", "mmaj7"}
-_MAJOR_LIKE = {"", "7", "maj7", "6", "9", "maj9", "add9"}
+_MINOR_LIKE = {"m", "m7", "dim", "m7b5", "dim7", "m6", "m9", "madd9", "mmaj7", "m11"}
+_MAJOR_LIKE = {"", "7", "maj7", "6", "9", "maj9", "add9", "69", "maj7#11"}
 
 
 def detect_key(song: Song, first_chord=None) -> Key:
@@ -191,23 +194,9 @@ def detect_key(song: Song, first_chord=None) -> Key:
 
 
 # ------------------------------------------------------------ manual chord entry
-# Kept separate from QUALITIES on purpose: MIDI chord *detection* iterates QUALITIES,
-# and adding e.g. "6" there would make C6 and Am7 indistinguishable.
-MANUAL_QUALITIES = dict(QUALITIES)
-MANUAL_QUALITIES.update({
-    "6": (0, 4, 7, 9), "m6": (0, 3, 7, 9),
-    "9": (0, 4, 7, 10, 14), "m9": (0, 3, 7, 10, 14), "maj9": (0, 4, 7, 11, 14),
-    "add9": (0, 4, 7, 14), "madd9": (0, 3, 7, 14), "mmaj7": (0, 3, 7, 11),
-})
-
-_QUALITY_ALIASES = {
-    "maj": "", "M": "", "min": "m", "-": "m", "min7": "m7", "-7": "m7",
-    "M7": "maj7", "Δ": "maj7", "Δ7": "maj7", "mM7": "mmaj7",
-    "+": "aug", "°": "dim", "°7": "dim7", "ø": "m7b5", "ø7": "m7b5", "sus": "sus4",
-}
-
-# letter, accidental, quality (anything but "/"), optional /bass
-_CHORD_RE = re.compile(r"^([A-Ga-g])([#b♯♭]?)([^/]*)(?:/([A-Ga-g])([#b♯♭]?))?$")
+# The chord-text grammar (qualities, aliases, slash bass, ":N" durations) lives in
+# musiccore.chords. MIDI chord *detection* keeps its own QUALITIES table above: adding e.g. "6"
+# there would make C6 and Am7 indistinguishable.
 
 
 def validate_manual_params(bpm, bars):
@@ -216,7 +205,7 @@ def validate_manual_params(bpm, bars):
         bpm = float(bpm)
     except (TypeError, ValueError):
         raise ValueError(t("err.bpm_range"))
-    if not 20 <= bpm <= 300:  # also rejects nan and inf
+    if not 20 <= bpm <= 400:  # also rejects nan and inf
         raise ValueError(t("err.bpm_range"))
     try:
         bars = int(bars)
@@ -227,37 +216,6 @@ def validate_manual_params(bpm, bars):
     return bpm, bars
 
 
-def _pitch_class(letter: str, acc: str) -> int:
-    pc = _NOTE_LETTER[letter.upper()]
-    if acc in ("#", "♯"):
-        pc += 1
-    elif acc in ("b", "♭"):
-        pc -= 1
-    return pc % 12
-
-
-def _parse_chord_token(token: str):
-    """(root pc, canonical quality, tones) for 'Am', 'F#m7', 'Bbmaj7', 'C/G' ...
-
-    An unknown quality is an error; it never falls back to a major triad. For a slash
-    chord the bass note is added to the tones if the chord does not already contain it.
-    """
-    m = _CHORD_RE.match(token)
-    if not m:
-        raise ValueError(t("err.bad_chord", token=token))
-    letter, acc, raw_qual, bass_letter, bass_acc = m.groups()
-    quality = _QUALITY_ALIASES.get(raw_qual, raw_qual)
-    if quality not in MANUAL_QUALITIES:
-        raise ValueError(t("err.bad_chord", token=token))
-    root = _pitch_class(letter, acc)
-    tones = tuple((root + i) % 12 for i in MANUAL_QUALITIES[quality])
-    if bass_letter:
-        bass = _pitch_class(bass_letter, bass_acc)
-        if bass not in tones:
-            tones += (bass,)
-    return root, quality, tones
-
-
 def parse_chords_text(
     text: str,
     bars_per_chord: int = 1,
@@ -266,23 +224,26 @@ def parse_chords_text(
 ) -> list:
     """Parse a space/comma/bar-line separated chord string into a list of Chord objects.
 
-    Tokens look like ``Am``, ``F#m7``, ``Bb``, ``Cmaj7``, ``Gsus4``, ``Cm9``, ``C/G``.
+    Tokens look like ``Am``, ``F#m7``, ``Bb``, ``Cmaj7``, ``Gsus4``, ``Cm9``, ``C/G``, ``Dm:2``.
     Separators are whitespace, ``,`` and ``|`` (``/`` is *not* a separator: it marks a
-    slash chord). Unknown chord types raise ValueError.
+    slash chord). Unknown chord types raise ValueError, in the current UI language.
 
-    bars_per_chord: bars each chord occupies (4/4 assumed).
+    bars_per_chord: bars each chord occupies unless the token says otherwise (``Dm:2``,
+    ``C:0.5``); 4/4 assumed.
     bpm: kept for API compatibility; the tick length does not depend on it.
     """
-    tokens = [x for x in re.split(r"[\s,|]+", text.strip()) if x]
-    if not tokens:
-        raise ValueError(t("err.no_chord_text"))
+    try:
+        specs = parse_chords(text, default_bars=bars_per_chord)
+    except ChordParseError as e:
+        raise ValueError(t("err." + e.code, **e.params)) from e
 
-    ticks_per_chord = ticks_per_beat * 4 * bars_per_chord  # assume 4/4
     chords = []
-    for idx, token in enumerate(tokens):
-        root, quality, tones = _parse_chord_token(token)
-        start = idx * ticks_per_chord
-        chords.append(Chord(start=start, end=start + ticks_per_chord, root=root, quality=quality, tones=tones))
+    start = 0
+    for spec in specs:
+        length = round(ticks_per_beat * 4 * spec.bars)  # assume 4/4
+        chords.append(Chord(start=start, end=start + length, root=spec.root, quality=spec.quality,
+                            tones=spec.tones, bass=spec.bass))
+        start += length
     return chords
 
 

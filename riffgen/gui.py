@@ -1,7 +1,8 @@
-"""Local web UI: python -m riffgen.gui   (serves http://127.0.0.1:8765, standard library only)."""
+"""Local web UI: python -m riffgen.gui   (serves http://127.0.0.1:8766, standard library only)."""
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
 
 from . import i18n
 from .analysis import detect_key, parse_chords_text, parse_key, segment_chords, validate_manual_params
@@ -21,8 +23,19 @@ from .i18n import t
 from .report import filename
 
 INDEX = os.path.join(os.path.dirname(__file__), "index.html")
-STATE: dict = {}  # last generation (single-user, local)
+MAX_DOWNLOAD_RESULTS = 32
+_download_results = OrderedDict()
+_download_lock = threading.Lock()
 UI_LANG = "en"  # language the page starts in (the user can toggle it)
+
+
+def _remember_result(song, candidates):
+    result_id = uuid4().hex
+    with _download_lock:
+        _download_results[result_id] = (song, {c.index: c for c in candidates})
+        if len(_download_results) > MAX_DOWNLOAD_RESULTS:
+            _download_results.popitem(last=False)
+    return result_id
 
 
 def _track(c):
@@ -52,10 +65,9 @@ def generate(midi_bytes: bytes, q: dict) -> dict:
         seed=int(q["seed"]) if q.get("seed") else None,
         sweep=q.get("sweep") == "1",
     )
-    STATE.update(song=song, cands={c.index: c for c in cands})
-
     flats = key.flats
     return {
+        "result_id": _remember_result(song, cands),
         "key": str(key), "bpm": round(song.bpm, 1), "tpb": song.ticks_per_beat, "seed": seed,
         "total": max(c.end for c in chords),
         "chords": [{"n": c.label(flats), "s": c.start, "e": c.end, "tones": list(c.tones)} for c in chords],
@@ -101,10 +113,9 @@ def generate_from_chords(q: dict) -> dict:
         seed=int(q["seed"]) if q.get("seed") else None,
         sweep=q.get("sweep") == "1",
     )
-    STATE.update(song=song, cands={c.index: c for c in cands})
-
     flats = key.flats
     return {
+        "result_id": _remember_result(song, cands),
         "key": str(key), "bpm": round(bpm, 1), "tpb": tpb, "seed": seed,
         "total": max(c.end for c in chords),
         "chords": [{"n": c.label(flats), "s": c.start, "e": c.end, "tones": list(c.tones)} for c in chords],
@@ -116,19 +127,21 @@ def generate_from_chords(q: dict) -> dict:
     }
 
 
-def midi_for(which: str):
-    """(download name, bytes) for one candidate index or 'all'; None if unknown."""
-    cands = STATE.get("cands")
-    if not cands:
+def midi_for(result_id: str, which: str):
+    """Return the download for a specific result, or None if it is unavailable."""
+    with _download_lock:
+        result = _download_results.get(result_id)
+    if result is None:
         return None
+    song, cands = result
     buf = io.BytesIO()
     if which == "all":
-        write_midi(buf, STATE["song"], [_track(c) for c in cands.values()])
+        write_midi(buf, song, [_track(c) for c in cands.values()])
         return "all_candidates.mid", buf.getvalue()
     c = cands.get(int(which))
     if c is None:
         return None
-    write_midi(buf, STATE["song"], [_track(c)])
+    write_midi(buf, song, [_track(c)])
     return filename(c), buf.getvalue()
 
 
@@ -150,11 +163,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             with open(INDEX, "rb") as f:
                 return self._send(200, f.read().replace(b"__LANG__", UI_LANG.encode()), "text/html; charset=utf-8")
-        m = re.fullmatch(r"/midi/(all|\d+)\.mid", path)
-        got = midi_for(m.group(1)) if m else None
+        m = re.fullmatch(r"/midi/([0-9a-f]{32})/(all|[0-9]{1,4})\.mid", path)
+        got = midi_for(*m.groups()) if m else None
         if got:
             name, data = got
             return self._send(200, data, "audio/midi", {"Content-Disposition": f'attachment; filename="{name}"'})
+        if m:
+            return self._send(404, b"MIDI result is unavailable. Generate again in this tab.", "text/plain")
         self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
@@ -183,7 +198,7 @@ def main(argv=None) -> int:
     UI_LANG = i18n.pick_lang(argv)
     i18n.set_lang(UI_LANG)
     p = argparse.ArgumentParser(prog="riffgen.gui", description=t("g.desc"))
-    p.add_argument("--port", type=int, default=8765, help=t("h.port"))
+    p.add_argument("--port", type=int, default=8766, help=t("h.port"))
     p.add_argument("--no-browser", action="store_true", help=t("h.nobrowser"))
     p.add_argument("--lang", choices=sorted(i18n.STRINGS), default=None, help=t("h.lang"))
     args = p.parse_args(argv)

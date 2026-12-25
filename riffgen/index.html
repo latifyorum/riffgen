@@ -48,7 +48,7 @@ canvas{width:100%;flex:1;min-height:0;background:var(--card);border-radius:8px}
   <!-- ── Manual chord tab ────────────────────────────── -->
   <span class="tabpanel" id="panel-text">
    <label class="w"><span data-i="chord_text_label"></span><textarea id="chord_text" rows="3" data-ph="chord_text_ph"></textarea></label>
-   <label><span data-i="chord_bpm_label"></span><input id="chord_bpm" type="number" value="120" min="20" max="300"></label>
+   <label><span data-i="chord_bpm_label"></span><input id="chord_bpm" type="number" value="120" min="20" max="400"></label>
    <label><span data-i="chord_bars_label"></span><input id="chord_bars" type="number" value="1" min="1" max="8"></label>
   </span>
   <!-- ── Shared controls ─────────────────────────────── -->
@@ -134,7 +134,9 @@ async function gen(){
 
 function select(k,auto){
   sel=k;document.querySelectorAll('.row').forEach((r,i)=>{r.classList.toggle('on',i===k);if(i===k)r.scrollIntoView({block:'nearest'})});
-  $('dl').href='/midi/'+D.candidates[k].i+'.mid';$('dlall').href='/midi/all.mid';
+  const downloads = '/midi/' + D.result_id + '/';
+  $('dl').href = downloads + D.candidates[k].i + '.mid';
+  $('dlall').href = downloads + 'all.mid';
   if(auto)play();else draw();
 }
 
@@ -174,5 +176,19 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();ph0?stop():play()}
   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(Math.max(0,Math.min(D.candidates.length-1,sel+(e.key==='ArrowDown'?1:-1))),true)}
 });
+
+function fromChordgen(){
+  const params = new URLSearchParams(location.hash.slice(1));
+  const chords = params.get('chords');
+  if (!chords) return;
+  switchTab('text');
+  $('chord_text').value = chords;
+  $('chord_bars').value = 1;
+  const bpm = params.get('bpm');
+  if (bpm) $('chord_bpm').value = bpm;
+  history.replaceState(null, '', location.pathname + location.search);
+}
+addEventListener('hashchange', fromChordgen);
+fromChordgen();
 </script>
 </html>

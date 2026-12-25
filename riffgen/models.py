@@ -2,25 +2,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Optional
 
-SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
-FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
-
-MAJOR_SCALE = frozenset({0, 2, 4, 5, 7, 9, 11})
-MINOR_SCALE = frozenset({0, 2, 3, 5, 7, 8, 10})  # natural minor
-
-# Tonics whose key signature uses flats (spelling only).
-_FLAT_MAJOR = {5, 10, 3, 8, 1, 6}
-_FLAT_MINOR = {2, 7, 0, 5, 10, 3}
-
-
-def pc_name(pc: int, flats: bool = False) -> str:
-    return (FLAT_NAMES if flats else SHARP_NAMES)[pc % 12]
-
-
-def pitch_name(pitch: int, flats: bool = False) -> str:
-    """MIDI 60 -> C4."""
-    return f"{pc_name(pitch, flats)}{pitch // 12 - 1}"
+# Pitch/scale helpers live in the shared musiccore package; re-exported so that
+# `from riffgen.models import Key, pc_name, ...` keeps working.
+from musiccore.pitch import (  # noqa: F401
+    FLAT_NAMES,
+    MAJOR_SCALE,
+    MINOR_SCALE,
+    SHARP_NAMES,
+    Key,
+    pc_name,
+    pitch_name,
+)
 
 
 @dataclass(frozen=True)
@@ -46,24 +40,6 @@ class Song:
         return 60_000_000 / self.tempo
 
 
-@dataclass(frozen=True)
-class Key:
-    tonic: int  # pitch class
-    mode: str  # "major" | "minor"
-
-    @property
-    def scale(self) -> frozenset:
-        base = MAJOR_SCALE if self.mode == "major" else MINOR_SCALE
-        return frozenset((self.tonic + i) % 12 for i in base)
-
-    @property
-    def flats(self) -> bool:
-        return self.tonic in (_FLAT_MAJOR if self.mode == "major" else _FLAT_MINOR)
-
-    def __str__(self) -> str:
-        return f"{pc_name(self.tonic, self.flats)} {self.mode}"
-
-
 @dataclass
 class Chord:
     start: int  # ticks
@@ -71,9 +47,13 @@ class Chord:
     root: int  # pitch class
     quality: str  # "", "m", "7", ...
     tones: tuple  # pitch classes actually present, root first
+    bass: Optional[int] = None  # slash-chord bass pitch class (manual chords only), else None
 
     def label(self, flats: bool = False) -> str:
-        return pc_name(self.root, flats) + self.quality
+        label = pc_name(self.root, flats) + self.quality
+        if self.bass is not None:
+            label += "/" + pc_name(self.bass, flats)
+        return label
 
 
 @dataclass

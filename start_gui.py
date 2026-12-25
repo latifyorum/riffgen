@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from riffgen import i18n  # noqa: E402  (no third-party imports, safe before the mido check)
+from riffgen import i18n  # noqa: E402  (no third-party imports, safe before the mido / musiccore check)
 
 i18n.set_lang(i18n.pick_lang(sys.argv[1:]))
 t = i18n.t
@@ -25,7 +25,7 @@ try:
     from riffgen.gui import main
 except ModuleNotFoundError as e:
     print(t("s.missing", name=e.name))
-    print(t("s.fix"))
+    print(t("s.fix_musiccore" if (e.name or "").split(".")[0] == "musiccore" else "s.fix"))
     _pause()
     sys.exit(1)
 
