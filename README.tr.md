@@ -82,6 +82,8 @@ Tonalite akorlardan tahmin edilir (ilk akora ağırlık verilir). `Am7 F C G` gi
 
 `python -m riffgen.gui` komutu `http://127.0.0.1:8766` adresinde yerel bir sayfa açar.
 
+![RiffGen web arayüzü](docs/screenshots/riffgen-tr.png)
+
 1. **MIDI dosyası** sekmesinde bir akor MIDI'si seç ya da **Manuel akor gir** sekmesinde akorları yaz (BPM ve akor başına ölçü ile), ayarları yap, **Üret** (İngilizce arayüzde **Generate**) düğmesine bas.
 2. Adayı listeden seç: piano roll'da rol renkleriyle görünür (yeşil anchor, sarı color, kırmızı tension) ve otomatik çalar.
 3. **↑/↓** aday seçer, **Boşluk** oynatır/durdurur.
