@@ -12,6 +12,7 @@ import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from musiccore.studio import serve_asset
 from urllib.parse import parse_qs, urlparse
 from uuid import uuid4
 
@@ -159,6 +160,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if serve_asset(self):
+            return
         path = urlparse(self.path).path
         if path == "/":
             with open(INDEX, "rb") as f:
