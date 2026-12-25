@@ -211,6 +211,20 @@ async function play(){
 addEventListener('resize',()=>draw());
 new ResizeObserver(()=>draw()).observe($('cv'));
 Studio.init({
+  help:{
+    chord_bpm:["Elle girilen akorların ve üretilen riffin temposunu belirler.","Sets the tempo for manually entered chords and the resulting riff."],
+    file:["Riffin izleyeceği akorları ve tempoyu bir MIDI dosyasından alır.","Reads the chords and tempo for the riff from a MIDI file."],
+    chord_text:["Riffin izleyeceği akorları boşlukla ayırarak yaz.","Enter the chords for the riff, separated by spaces."],
+    chord_bars:["Elle girilen her akorun kaç ölçü süreceğini belirler.","Sets how many bars each manually entered chord lasts."],
+    count:["Üretilecek riff sayısını belirler. Tarama açıkken riff iskeleti sayısıdır.","Sets the number of riffs, or the number of riff skeletons when sweep is on."],
+    grid:["Riff notalarının başlangıçlarını dörtlük, sekizlik veya onaltılık ızgaraya oturtur.","Sets the quarter-, eighth-, or sixteenth-note grid for note starts."],
+    olo:["Akor dışı nota oranı için alt sınırı belirler. 0,2 yaklaşık %20’dir.","Sets the minimum share of non-chord notes. 0.2 is about 20%."],
+    ohi:["Akor dışı nota oranı için üst sınırı belirler. 0,2 yaklaşık %20’dir.","Sets the maximum share of non-chord notes. 0.2 is about 20%."],
+    key:["Riffin tonalitesini gir. Boş bırakırsan tonalite akorlardan tahmin edilir.","Enter the riff key, or leave blank to infer it from the chords."],
+    seed:["Aynı ayarlar ve seed ile aynı riffleri yeniden üretir. Boşsa rastgele seçilir.","Recreates riffs with the same settings and seed. Leave blank for a random seed."],
+    window:["MIDI’de akorları belirlemek için kullanılan sabit pencerenin vuruş cinsinden uzunluğunu ayarlar.","Sets the length in beats of the fixed window used to detect chords in a MIDI file."],
+    sweep:["Her riff iskeletini beş farklı akor dışı nota oranıyla üretir.","Generates each riff skeleton at five different levels of non-chord notes."]
+  },
   language:L, pad:true,
   stars:{
     name:"riffgen", items:()=>D?.candidates ?? [], rows:"#list .row",
