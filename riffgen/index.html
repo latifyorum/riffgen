@@ -124,7 +124,7 @@ function switchTab(name){
 }
 
 function renderList(){
-  $('list').innerHTML=D.candidates.map((c,k)=>`<button class="row" onclick="select(${k},true)"><b>${c.g>0?'G'+c.g:'#'+c.i}</b><span>${c.s} · o=${c.o.toFixed(2)}<br><small>${Studio.tr("gerilim","tension")} ${c.m.tension} (${T('unres')} ${c.m.unresolved})</small></span><b>${c.m.consonance}</b></button>`).join('');
+  $('list').innerHTML=D.candidates.map((c,k)=>`<button class="row" data-preview-row onclick="select(${k},true)"><b>${c.g>0?'G'+c.g:'#'+c.i}</b><span>${c.s} · o=${c.o.toFixed(2)}<br><small>${Studio.tr("gerilim","tension")} ${c.m.tension} (${T('unres')} ${c.m.unresolved})</small></span><b>${c.m.consonance}</b></button>`).join('');
 }
 
 async function gen(){
@@ -182,10 +182,10 @@ function draw(ph){
 let pianoRequest = 0;
 function stop(){pianoRequest++;Studio.playing();clearTimeout(tm);cancelAnimationFrame(raf);if(M){M.disconnect();M=null}ph0=null;draw()}
 
-async function play(){
+async function play(sync){
   if(!D)return;stop();AC=AC||new AudioContext();
   const request = pianoRequest;
-  const pad = $('pad').checked;
+  const pad = !sync && $('pad').checked;
   const pitches = D.candidates[sel].n.map(n => n.p);
   const chordPitches = pad ? D.chords.flatMap(ch => ch.tones.map(pc => 48 + pc)) : [];
   let tone, chords;
@@ -198,14 +198,17 @@ async function play(){
   catch (_) { if (request === pianoRequest) msg(Samples.error(L === 'tr')); return; }
   if (request !== pianoRequest) return;
   msg('');
-  const c=D.candidates[sel],sec=t=>t/D.tpb*60/D.bpm,t0=AC.currentTime+.06,total=sec(D.total);
+  const c=D.candidates[sel],sec=t=>t/D.tpb*60/D.bpm,total=sec(D.total);
+  const t0=sync ? await sync(AC,total) : AC.currentTime+.06;
+  if(t0===null||request!==pianoRequest)return;
   M=AC.createGain();M.connect(AC.destination);
   if(pad)D.chords.forEach(ch=>ch.tones.forEach(pc=>chords(M,48+pc,t0+sec(ch.s),sec(ch.e-ch.s),.07)));
   const V={anchor:.12,color:.1,tension:.08};
   c.n.forEach(n=>tone(M,n.p,t0+sec(n.t),sec(n.l),V[n.r]));
   Studio.playing(total);
   ph0=t0;const tick=()=>{const e=AC.currentTime-t0;draw(e>=0&&e<=total?e/total*D.total:null);raf=requestAnimationFrame(tick)};tick();
-  tm=setTimeout(()=>$('loop').checked?play():stop(),(total+.1)*1000);
+  tm=setTimeout(()=>!sync&&$('loop').checked?play():stop(),(Math.max(0,t0-AC.currentTime)+total+.1)*1000);
+  return true;
 }
 
 addEventListener('resize',()=>draw());
@@ -237,14 +240,15 @@ Studio.init({
   },
   step:delta=>{stop();select(sel+delta)},
   play:()=>ph0?stop():play(),
+  stop,
+  together:play,
   change:language=>{L=language;apply();syncForm()}
 });
 switchTab('midi');
 for(const id of ['key','file','chord_text'])$(id).addEventListener('input',syncForm);
 addEventListener('keydown',e=>{
   if(!D||e.target.matches('input,select,textarea'))return;
-  if(e.code==='Space'){e.preventDefault();ph0?stop():play()}
-  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(Math.max(0,Math.min(D.candidates.length-1,sel+(e.key==='ArrowDown'?1:-1))),true)}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(Math.max(0,Math.min(D.candidates.length-1,sel+(e.key==='ArrowDown'?1:-1))),true)}
 });
 
 function fromChordgen(){
