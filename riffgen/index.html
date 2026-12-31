@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/studio.css">
 <script src="/studio.js"></script>
 <script src="/piano.js"></script>
+<script src="/roll.js"></script>
 <style>
 .tabs {display:flex;gap:6px}
 .tab {flex:1;font-size:13px;padding:6px}
@@ -16,9 +17,10 @@
 .row b:last-child {text-align:right}
 .row small {color:var(--dim);font-size:12px}
 .row span {overflow-wrap:anywhere;min-width:0}
-#cv {flex:1 0 165px;min-height:165px;height:0;background:var(--panel);border-radius:10px}
+#roll {flex:1 0 190px;min-height:190px;height:0}
+#cv {height:100%}
 @media(max-width:800px),(max-height:480px){
-  #cv {height:230px;flex:auto}
+  #roll {height:230px;flex:auto}
   #list {max-height:270px}
   .settings {display:flex;align-items:stretch}
 }
@@ -72,11 +74,12 @@
  <div class="empty" data-icon="riffgen" id="empty">
   <strong data-en="Create a riff">Riff oluştur</strong><p data-i="hint"></p>
  </div>
- <canvas id="cv" hidden></canvas>
+ <div id="roll" hidden><canvas id="cv"></canvas></div>
  <div class="legend" id="legend" hidden>
   <span><i style="background:#49c6aa"></i><span data-en="Anchor">Dayanak</span></span>
   <span><i style="background:#ffbd64"></i><span data-en="Color">Renk</span></span>
   <span><i style="background:#ff7885"></i><span data-en="Tension">Gerilim</span></span>
+  <span><i style="background:#9cbaff"></i><span data-en="Manual">Elle eklenen</span></span>
   <span data-en="↑↓ Select · Space Play / stop">↑↓ Seç · Boşluk Dinle / durdur</span>
  </div>
  <div id="list" hidden></div>
@@ -89,7 +92,7 @@
  </div>
 </footer>
 <script>
-const $=id=>document.getElementById(id),ROLE={anchor:'#49c6aa',color:'#ffbd64',tension:'#ff7885'},NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const $=id=>document.getElementById(id),ROLE={anchor:'#49c6aa',color:'#ffbd64',tension:'#ff7885',manual:'#9cbaff'};
 let D=null,sel=0,AC=null,M=null,tm=0,raf=0,ph0=null,TAB='midi';
 const msg=t=>$('msg').textContent=t||'';
 
@@ -143,9 +146,18 @@ async function gen(){
     }
     j=await r.json();
     if(!r.ok)return msg(j.error);
-    D=j;msg('');stop();
+    stop();
+    D=j;sel=0;msg('');
+    const grid=Math.max(1,Math.round(Number(q.get('grid'))*D.tpb));
+    const markers=D.chords.map(ch=>({start:ch.s,label:ch.n}));
+    for(const candidate of D.candidates){
+      candidate.roll={
+        total:D.total, grid, beat:D.tpb, markers, center:60,
+        notes:candidate.n.map(({p,t,l,r})=>({pitch:p,start:t,length:l,role:r}))
+      };
+    }
     $('empty').hidden=true;
-    for(const id of ['cv','legend','list'])$(id).hidden=false;
+    for(const id of ['roll','legend','list'])$(id).hidden=false;
     $('tonic').textContent=D.key;
     if(TAB==='midi')$('midiBpm').textContent=D.bpm+' BPM';
     $('info').textContent=`${D.key} · ${D.bpm} BPM · ${D.chords.map(c=>c.n).join(' ')} · seed ${D.seed}`;
@@ -165,18 +177,36 @@ function select(k,auto){
   if(auto)play();else draw();
 }
 
-function draw(ph){
-  const cv=$('cv'),d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*d;cv.height=H*d;
-  const g=cv.getContext('2d');g.scale(d,d);if(!D)return;
-  const c=D.candidates[sel],ps=c.n.map(n=>n.p),lo=Math.min(...ps)-2,hi=Math.max(...ps)+2,top=22,rh=(H-top)/(hi-lo+1),fg=getComputedStyle(document.body).color;
-  const x=t=>t/D.total*W,y=p=>top+(hi-p)*rh;
-  g.font='12px system-ui';
-  for(let p=lo;p<=hi;p++)if([1,3,6,8,10].includes(p%12)){g.globalAlpha=.06;g.fillStyle=fg;g.fillRect(0,y(p),W,rh)}
-  g.globalAlpha=.35;g.fillStyle=fg;D.chords.forEach(ch=>g.fillRect(x(ch.s),0,1,H));
-  g.globalAlpha=1;D.chords.forEach(ch=>g.fillText(ch.n,x(ch.s)+5,14));
-  c.n.forEach(n=>{const w=Math.max(3,x(n.l));g.fillStyle=ROLE[n.r];g.fillRect(x(n.t),y(n.p)+1,w,rh-2);
-    if(rh>=12&&w>22){g.fillStyle='#000';g.fillText(NM[n.p%12]+(Math.floor(n.p/12)-1),x(n.t)+3,y(n.p)+rh-3)}});
-  if(ph!=null){g.fillStyle=fg;g.fillRect(x(ph),0,2,H)}
+const editor=PianoRoll.attach($('cv'),{
+  color:note=>ROLE[note.role],
+  makeNote:(pitch,start,length)=>({pitch,start,length,role:'manual'}),
+  change:roll=>{roll.edited=true;stop()}
+});
+function draw(){editor.playhead(null);editor.draw(D?.candidates[sel]?.roll)}
+
+async function midiFile(candidate){
+  const result=D;
+  const which=candidate?.i ?? 'all';
+  const patches=new Map();
+  const velocity=note=>({anchor:100,color:84,tension:66}[note.role] ?? 100);
+  (candidate ? [candidate] : result.candidates).forEach(({roll},i)=>{
+    if(roll.edited)patches.set(i+1,{beat:roll.beat,notes:roll.notes.map(note=>({...note})),velocity});
+  });
+  const response=await fetch('/midi/'+result.result_id+'/'+which+'.mid');
+  if(!response.ok)throw new Error(response.statusText);
+  const filename=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1];
+  const blob=patches.size ? PianoRoll.midi(new Uint8Array(await response.arrayBuffer()),patches) : await response.blob();
+  return [filename ?? 'riff_'+which+'.mid',blob];
+}
+for(const [id,getCandidate] of [['dl',()=>D.candidates[sel]],['dlall',()=>undefined]]){
+  $(id).addEventListener('click',async event=>{
+    if(!D)return;
+    const candidate=getCandidate();
+    if(!(candidate ? candidate.roll.edited : D.candidates.some(c=>c.roll.edited)))return;
+    event.preventDefault();
+    try{const [name,blob]=await midiFile(candidate);Studio.save(blob,name)}
+    catch(error){msg(error.message)}
+  });
 }
 
 let pianoRequest = 0;
@@ -186,7 +216,7 @@ async function play(sync){
   if(!D)return;stop();AC=AC||new AudioContext();
   const request = pianoRequest;
   const pad = !sync && $('pad').checked;
-  const pitches = D.candidates[sel].n.map(n => n.p);
+  const pitches = D.candidates[sel].roll.notes.map(n => n.pitch);
   const chordPitches = pad ? D.chords.flatMap(ch => ch.tones.map(pc => 48 + pc)) : [];
   let tone, chords;
   try {
@@ -203,16 +233,14 @@ async function play(sync){
   if(t0===null||request!==pianoRequest)return;
   M=AC.createGain();M.connect(AC.destination);
   if(pad)D.chords.forEach(ch=>ch.tones.forEach(pc=>chords(M,48+pc,t0+sec(ch.s),sec(ch.e-ch.s),.07)));
-  const V={anchor:.12,color:.1,tension:.08};
-  c.n.forEach(n=>tone(M,n.p,t0+sec(n.t),sec(n.l),V[n.r]));
+  const V={anchor:.12,color:.1,tension:.08,manual:.12};
+  c.roll.notes.forEach(n=>tone(M,n.pitch,t0+sec(n.start),sec(n.length),V[n.role]));
   Studio.playing(total);
-  ph0=t0;const tick=()=>{const e=AC.currentTime-t0;draw(e>=0&&e<=total?e/total*D.total:null);raf=requestAnimationFrame(tick)};tick();
+  ph0=t0;const tick=()=>{const e=AC.currentTime-t0;editor.playhead(e>=0&&e<=total?e/total*D.total:null);raf=requestAnimationFrame(tick)};tick();
   tm=setTimeout(()=>!sync&&$('loop').checked?play():stop(),(Math.max(0,t0-AC.currentTime)+total+.1)*1000);
   return true;
 }
 
-addEventListener('resize',()=>draw());
-new ResizeObserver(()=>draw()).observe($('cv'));
 Studio.init({
   help:{
     chord_bpm:["Elle girilen akorların ve üretilen riffin temposunu belirler.","Sets the tempo for manually entered chords and the resulting riff."],
@@ -231,11 +259,7 @@ Studio.init({
   language:L, pad:true,
   stars:{
     name:"riffgen", items:()=>D?.candidates ?? [], rows:"#list .row",
-    midi:async candidate=>{
-      const response=await fetch('/midi/'+D.result_id+'/'+candidate.i+'.mid');
-      if(!response.ok)throw new Error(response.statusText);
-      return ['riff_'+candidate.i+'.mid',await response.blob()];
-    },
+    midi:midiFile,
     error:msg
   },
   step:delta=>{stop();select(sel+delta)},
@@ -247,7 +271,7 @@ Studio.init({
 switchTab('midi');
 for(const id of ['key','file','chord_text'])$(id).addEventListener('input',syncForm);
 addEventListener('keydown',e=>{
-  if(!D||e.target.matches('input,select,textarea'))return;
+  if(!D||e.defaultPrevented||e.target.matches('input,select,textarea,.piano-roll'))return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();select(Math.max(0,Math.min(D.candidates.length-1,sel+(e.key==='ArrowDown'?1:-1))),true)}
 });
 
