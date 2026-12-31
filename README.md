@@ -91,6 +91,8 @@ ambiguous between A minor and C major, so pass `--key` (or fill the **Key** fiel
 3. **↑/↓** selects a candidate, and **Space** or **Play** starts or stops playback. Hover over **ⓘ** or focus it for a setting explanation.
 4. Download one candidate as MIDI or all candidates as separate tracks in one MIDI file. Mark variations with **☆** and click **Starred MIDI** to get separate MIDI files in one ZIP.
 
+Select a riff candidate to edit its notes in the piano roll. Click or tap an empty cell to add a note. Drag a note to change its pitch or timing. Right-click a note to remove it, or select it and press **Delete**. Playback and MIDI downloads include your edits.
+
 You can also start it by double-clicking `start_gui.py` (the working directory does not matter). The console window is the server: closing it stops the UI. If a busy port is hit, the next one is tried automatically.
 
 The server listens on 127.0.0.1. The preview uses FreePats Clean #1 electric guitar, with optional piano accompaniment under **Play chords**. Startup flags include `--port` and `--no-browser`. In the [Musiccore workspace](https://github.com/latifyorum/musiccore#musiccore-workspace), select a variation in each app and check **Play together** next to **Play** to hear the three parts start together.

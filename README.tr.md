@@ -89,6 +89,8 @@ Tonalite akorlardan tahmin edilir (ilk akora ağırlık verilir). `Am7 F C G` gi
 3. **↑/↓** aday seçer. **Space** veya **Dinle** oynatmayı başlatır ya da durdurur. Ayar açıklaması için **ⓘ** simgesinin üzerine gel veya klavyeyle odaklan.
 4. Tek bir adayı MIDI olarak veya tüm adayları tek MIDI dosyasında ayrı izler olarak indirebilirsin. **☆** ile işaretlediğin adayları **Yıldızlı MIDI’ler** düğmesiyle ayrı MIDI dosyaları içeren tek ZIP olarak indir.
 
+Piano rolda düzenlemek istediğin riff adayını seç. Nota eklemek için boş bir hücreye tıkla veya dokun. Perdeyi veya zamanlamayı değiştirmek için notayı sürükle. Silmek için notaya sağ tıkla ya da notayı seçip **Delete** tuşuna bas. Dinleme ve MIDI indirme düzenlemelerini içerir.
+
 `start_gui.py` dosyasına çift tıklayarak da başlatabilirsin (hangi klasörde olduğu fark etmez). Siyah pencere sunucudur: kapatırsan arayüz durur. Çift tıklayınca bir editör açılıyorsa dosyaya sağ tıkla, *Birlikte aç* ile Python'u seç. Port doluysa otomatik sonraki port denenir.
 
 Sunucu yalnızca bu bilgisayardan erişilebilir (127.0.0.1). Önizlemede FreePats Clean #1 elektrogitar çalar. **Akorları da çal** piyano eşliği ekler. Başlatma seçenekleri arasında `--port` ve `--no-browser` bulunur. [Musiccore çalışma alanında](https://github.com/latifyorum/musiccore#musiccore-workspace) her modülde bir varyasyon seçip **Birlikte dinle** kutusunu işaretleyerek üç partiyi aynı anda başlatabilirsin.
